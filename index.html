@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Sonsuz Yarış - Özel Yetenekli Garaj</title>
+    <!-- Mobil cihazlarda ekranın taşmasını engellemek için viewport eklendi -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        body {
+            margin: 0;
+            background: #222;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            color: white;
+            user-select: none;
+            touch-action: none; /* Çift tıklama ile yakınlaştırmayı engeller */
+        }
+        #gameContainer {
+            position: relative;
+            width: 500px;
+            height: 700px;
+            max-width: 100vw;
+            max-height: 100vh;
+        }
+        canvas {
+            background: #333;
+            border: 4px solid #fff;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            display: block;
+            width: 100%;
+            height: 100%;
+            box-sizing: border-box;
+        }
+        .ui {
+            position: absolute;
+            font-weight: bold;
+            font-size: 18px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+            z-index: 4;
+        }
+        #leftUI { top: 15px; left: 15px; }
+        #rightUI { top: 15px; right: 15px; text-align: right; }
+        #shopBtn {
+            pointer-events: auto;
+            background: #ffcc00;
+            color: #000;
+            border: none;
+            padding: 5px 15px;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-bottom: 5px;
+            box-shadow: 0 4px #b38f00;
+        }
+        #shopBtn:active {
+            box-shadow: 0 2px #b38f00;
+            transform: translateY(2px);
+        }
+        
+        /* Yetenek Gösterge Paneli */
+        #abilityUI {
+            position: absolute;
+            bottom: 120px; /* Mobil butonlara yer açmak için yukarı kaydırıldı */
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            padding: 8px 20px;
+            border-radius: 20px;
+            border: 2px solid #00ffcc;
+            font-weight: bold;
+            font-size: 14px;
+            text-align: center;
+            min-width: 200px;
+            pointer-events: none;
+            z-index: 4;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 10px;
+            z-index: 10;
+        }
+        .hidden { display: none !important; }
+        .menu-title { font-size: 32px; color: #ffcc00; margin-bottom: 15px; text-align: center; font-weight: bold;}
+        
+        .name-input {
+            background: #444;
+            border: 2px solid #00ffcc;
+            padding: 10px;
+            color: white;
+            font-size: 18px;
+            border-radius: 5px;
+            text-align: center;
+            margin-bottom: 15px;
+            outline: none;
+        }
+
+        #countdownDisplay {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 90px;
+            font-weight: bold;
+            color: #ffcc00;
+            text-shadow: 0 0 20px rgba(0,0,0,0.9), 0 0 10px #ffcc00;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .shop-container {
+            width: 85%;
+            max-height: 65%;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        .shop-section {
+            margin-bottom: 20px;
+            border-bottom: 1px solid #444;
+            padding-bottom: 10px;
+        }
+        .shop-section h3 { margin: 5px 0; color: #00ffcc; }
+        .grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+        .shop-item {
+            background: #444;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            font-size: 13px;
+            transition: 0.2s;
+        }
+        .shop-item:hover { background: #555; }
+        .shop-item.active { border-color: #00ff00; background: #225522; }
+        .shop-item.locked { background: #2a2a2a; color: #888; }
+        
+        .btn {
+            background: #00ffcc; color: black; border: none; padding: 12px 25px;
+            font-weight: bold; font-size: 18px; border-radius: 5px; cursor: pointer; margin-top: 15px;
+            box-shadow: 0 4px #00b38f;
+        }
+        .btn:active { transform: translateY(2px); box-shadow: 0 2px #00b38f; }
+
+        /* --- MOBİL KONTROL PANELİ STİLLERİ --- */
+        .mobile-controls {
+            display: none; /* Varsayılan olarak gizli, mobil cihaz algılandığında açılacak */
+            position: absolute;
+            bottom: 10px;
+            left: 0;
+            width: 100%;
+            height: 100px;
+            padding: 0 10px;
+            box-sizing: border-box;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 5;
+            pointer-events: none;
+        }
+        .mobile-btn-group {
+            display: flex;
+            gap: 10px;
+            pointer-events: auto;
+        }
+        .m-btn {
+            width: 60px;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .m-btn:active {
+            background: rgba(0, 255, 204, 0.5);
+            border-color: #00ffcc;
+        }
+        /* Gaz, Fren ve Yetenek butonları için özel renkler */
+        #mBtnGas { background: rgba(0, 255, 0, 0.2); border-color: rgba(0, 255, 0, 0.4); }
+        #mBtnGas:active { background: rgba(0, 255, 0, 0.5); }
+        #mBtnBrake { background: rgba(255, 0, 0, 0.2); border-color: rgba(255, 0, 0, 0.4); }
+        #mBtnBrake:active { background: rgba(255, 0, 0, 0.5); }
+        #mBtnAbility { 
+            background: rgba(0, 255, 204, 0.2); 
+            border-color: rgba(0, 255, 204, 0.4); 
+            border-radius: 10px; 
+            width: 55px; 
+            font-size: 16px;
+        }
+        #mBtnAbility:active { background: rgba(0, 255, 204, 0.6); }
+
+        /* Mobil veya Dokunmatik Cihaz Testi / Medya Sorgusu */
+        @media (pointer: coarse), (max-width: 768px) {
+            .mobile-controls { display: flex; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="500" height="700"></canvas>
+
+        <div id="leftUI" class="ui hidden">
+            <button id="shopBtn" onclick="toggleShop()">MAĞAZA (ESC)</button>
+            <div>Paralar: <span id="coinCount" style="color: #ffcc00;">0</span></div>
+        </div>
+
+        <div id="rightUI" class="ui hidden">
+            <div>Puan: <span id="scoreCount" style="color: #00ffcc;">0</span></div>
+            <div>Süre: <span id="timerCount" style="color: #ff3333;">60</span>s</div>
+        </div>
+
+        <!-- Alt Yetenek Paneli -->
+        <div id="abilityUI" class="ui hidden">
+            Yetenek: <span id="abilityName" style="color:#00ffcc;">-</span><br>
+            Durum: <span id="abilityStatus" style="color:#fff;">HAZIR (G)</span>
+        </div>
+
+        <!-- MOBİL DOKUNMATİK BUTONLAR -->
+        <div id="mobileControls" class="mobile-controls">
+            <!-- Sol Taraf: Yön Butonları -->
+            <div class="mobile-btn-group">
+                <div id="mBtnLeft" class="m-btn">◀</div>
+                <div id="mBtnRight" class="m-btn">▶</div>
+            </div>
+            <!-- Sağ Taraf: Gaz, Fren ve Yetenek Butonları -->
+            <div class="mobile-btn-group">
+                <div id="mBtnAbility" class="m-btn">ULTI</div>
+                <div id="mBtnBrake" class="m-btn">⤓</div>
+                <div id="mBtnGas" class="m-btn">⚡</div>
+            </div>
+        </div>
+
+        <div id="countdownDisplay" class="hidden"></div>
+
+        <div id="startOverlay" class="overlay">
+            <div class="menu-title">RETRO SÜRÜŞ CO-OP</div>
+            <p style="color: #aaa; margin-bottom: 20px; text-align: center; padding: 0 25px; font-size: 14px;">
+                <b>KONTROLLER:</b> Sağ/Sol Ok Tuşları veya Ekran Butonları<br>
+                <b>GAZ/FREN:</b> Space ve Shift Tuşları veya Ekran Butonları<br>
+                <b style="color: #ffcc00;">G TUŞU / ULTI:</b> Araca Özel Bağımsız Yetenek!<br>
+                Pilots ismini gir ve yarış çizgisine geç!
+            </p>
+            <input type="text" id="playerNameInput" class="name-input" value="Sürücü_1" maxlength="12">
+            <button class="btn" onclick="startCinematicIntro()">YARIŞA KATIL</button>
+        </div>
+
+        <div id="pauseOverlay" class="overlay hidden">
+            <div id="pauseTitle" class="menu-title">OYUN DURDURULDU</div>
+            <p style="text-align: center; color: #aaa;">ESC veya aşağıdaki butonla devam et.</p>
+            <button class="btn" onclick="resumeGame()">DEVAM ET</button>
+        </div>
+
+        <div id="shopOverlay" class="overlay hidden">
+            <div class="menu-title">MAĞAZA</div>
+            <div style="font-size: 18px; margin-bottom: 10px;">Mevcut Para: <span id="shopCoin" style="color: #ffcc00;">0</span></div>
+            <div class="shop-container">
+                <div class="shop-section">
+                    <h3>Modeller & Güçler</h3>
+                    <div class="grid" id="modelGrid"></div>
+                </div>
+                <div class="shop-section">
+                    <h3>Renkler (Bedava!)</h3>
+                    <div class="grid" id="colorGrid"></div>
+                </div>
+            </div>
+            <button class="btn" onclick="toggleShop()">OYUNA DÖN</button>
+        </div>
+
+        <div id="gameOverOverlay" class="overlay hidden">
+            <div class="menu-title" id="gameOverTitle">TUR TAMAMLANDI!</div>
+            <div style="font-size: 20px; margin-bottom: 10px;">Toplanan Puan: <span id="finalScore" style="color:#00ffcc;">0</span></div>
+            <div style="font-size: 20px; margin-bottom: 20px;">Toplam Para: <span id="finalCoins" style="color:#ffcc00;">0</span></div>
+            <button class="btn" onclick="restartToLauncher()">ANA MENÜYE DÖN</button>
+        </div>
+    </div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let gameState = "LAUNCHER"; 
+let score = 0; let coins = 0; let timeLeft = 60;
+let roadOffset = 0; let timerInterval;
+let playerName = "Sürücü_1";
+
+// --- MULTIPLAYER SİMÜLASYONU AKTÖRLERİ ---
+const botNamesPool = ["Rüzgar_01", "Turbo_Can", "Asfalt_Kralı", "Hızlı_Mete", "Apex_Predator", "Shift_Master", "Nitro_Hakan", "Tofaş_Aşireti", "Anadol_Fırtınası", "Supra_Boy", "Cyber_Kral"];
+const botColorsPool = ["blue", "purple", "orange", "darkred", "teal", "magenta", "darkgreen", "gray"];
+const botModelsPool = ["Tofaş", "Anadol", "W124", "BMW", "Togg", "Skyline", "Supra", "Lamborghini", "Ferrari", "CyberTruck", "Batmobil"];
+
+// --- SES SENTEZLEYİCİSİ (Web Audio API) ---
+let audioCtx = null; let masterGain = null; let musicFilterNode = null;
+let engineOscillator = null; let engineGainNode = null;
+
+const NOTE = {
+    C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
+    C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+    C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77, C6: 1046.50
+};
+
+const melodyNotes = [
+    {f: NOTE.G5, d: 2}, {f: NOTE.E5, d: 2}, {f: NOTE.C5, d: 2}, {f: NOTE.G4, d: 2},
+    {f: NOTE.A4, d: 1}, {f: NOTE.B4, d: 1}, {f: NOTE.C5, d: 1}, {f: NOTE.D5, d: 1}, {f: NOTE.E5, d: 2}, {f: NOTE.C5, d: 2},
+    {f: NOTE.D5, d: 2}, {f: NOTE.B4, d: 2}, {f: NOTE.G4, d: 4},
+    {f: NOTE.G5, d: 2}, {f: NOTE.F5, d: 2}, {f: NOTE.E5, d: 2}, {f: NOTE.D5, d: 2},
+    {f: NOTE.G5, d: 2}, {f: NOTE.E5, d: 4},
+    {f: NOTE.C5, d: 1}, {f: NOTE.D5, d: 1}, {f: NOTE.E5, d: 1}, {f: NOTE.F5, d: 1}, {f: NOTE.G5, d: 2}, {f: NOTE.A5, d: 2},
+    {f: NOTE.B5, d: 2}, {f: NOTE.G5, d: 2}, {f: NOTE.C6, d: 4}
+];
+
+const bassNotes = [
+    NOTE.C3, NOTE.C3, NOTE.E3, NOTE.G3, NOTE.A3, NOTE.A3, NOTE.C4, NOTE.E4,
+    NOTE.F3, NOTE.F3, NOTE.A3, NOTE.C4, NOTE.G3, NOTE.G3, NOTE.B3, NOTE.D4
+];
+
+let melodyIndex = 0; let bassIndex = 0;
+let nextNoteTime = 0; let melodyNextTime = 0;
+let sequencerInterval = null;
+let currentTempo = 135; 
+function getBeatDuration() { return 60 / currentTempo / 2; }
+
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        musicFilterNode = audioCtx.createBiquadFilter();
+        musicFilterNode.type = "lowpass";
+        musicFilterNode.frequency.setValueAtTime(20000, audioCtx.currentTime);
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.setValueAtTime(1.0, audioCtx.currentTime);
+
+        musicFilterNode.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+        startEngineSound();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playTone(freq, type, start, duration, volume, useFilter = false) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    gainNode.gain.setValueAtTime(0, start);
+    gainNode.gain.linearRampToValueAtTime(volume, start + 0.005);
+    gainNode.gain.setValueAtTime(volume, start + duration - 0.01);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, start + duration);
+    osc.connect(gainNode);
+    gainNode.connect(useFilter ? musicFilterNode : audioCtx.destination);
+    osc.start(start);
+    osc.stop(start + duration);
+}
+
+function playIntroJingle() {
+    const now = audioCtx.currentTime;
+    playTone(NOTE.C4, "square", now, 0.12, 0.08);
+    playTone(NOTE.E4, "square", now + 0.12, 0.12, 0.08);
+    playTone(NOTE.G4, "square", now + 0.24, 0.12, 0.08);
+    playTone(NOTE.C5, "square", now + 0.36, 0.3, 0.1);
+}
+
+function playCountdownBeep(highPitch = false) {
+    if (!audioCtx) return;
+    const freq = highPitch ? NOTE.C6 : NOTE.C5;
+    playTone(freq, "square", audioCtx.currentTime, 0.2, 0.12);
+}
+
+function playPauseMelody() {
+    const now = audioCtx.currentTime;
+    playTone(NOTE.G4, "triangle", now, 0.1, 0.15);
+    playTone(NOTE.E4, "triangle", now + 0.1, 0.1, 0.15);
+    playTone(NOTE.C4, "triangle", now + 0.2, 0.15, 0.15);
+}
+
+function playResumeMelody() {
+    const now = audioCtx.currentTime;
+    playTone(NOTE.C4, "triangle", now, 0.08, 0.15);
+    playTone(NOTE.E4, "triangle", now + 0.08, 0.08, 0.15);
+    playTone(NOTE.G4, "triangle", now + 0.16, 0.12, 0.15);
+}
+
+function startSequencer() {
+    if (sequencerInterval) clearInterval(sequencerInterval);
+    nextNoteTime = audioCtx.currentTime;
+    melodyNextTime = audioCtx.currentTime;
+    
+    sequencerInterval = setInterval(() => {
+        if (gameState === "PLAYING" || gameState === "PAUSED" || gameState === "SHOP") {
+            const lookAhead = audioCtx.currentTime + 0.1;
+            if (nextNoteTime < audioCtx.currentTime) nextNoteTime = audioCtx.currentTime;
+            if (melodyNextTime < audioCtx.currentTime) melodyNextTime = audioCtx.currentTime;
+
+            while (nextNoteTime < lookAhead) {
+                let bNote = bassNotes[bassIndex % bassNotes.length];
+                playTone(bNote, "triangle", nextNoteTime, getBeatDuration() * 0.9, 0.15, true);
+                bassIndex++; nextNoteTime += getBeatDuration();
+            }
+            while (melodyNextTime < lookAhead) {
+                let currentMelody = melodyNotes[melodyIndex % melodyNotes.length];
+                let duration = getBeatDuration() * currentMelody.d;
+                playTone(currentMelody.f, "square", melodyNextTime, duration * 0.85, 0.06, true);
+                melodyIndex++; melodyNextTime += duration;
+            }
+        }
+    }, 25);
+}
+
+function playCoinSound() { playTone(NOTE.G5, "square", audioCtx.currentTime, 0.08, 0.05); playTone(NOTE.C6, "square", audioCtx.currentTime + 0.08, 0.2, 0.05); }
+function playCrashSound() { if(audioCtx) playTone(80, "sawtooth", audioCtx.currentTime, 0.6, 0.25); }
+function playAbilitySound() { if(audioCtx) playTone(NOTE.E5, "sine", audioCtx.currentTime, 0.15, 0.2); playTone(NOTE.E6, "square", audioCtx.currentTime + 0.1, 0.25, 0.15); }
+
+function startEngineSound() {
+    engineOscillator = audioCtx.createOscillator(); engineGainNode = audioCtx.createGain();
+    engineOscillator.type = "sawtooth"; engineOscillator.frequency.setValueAtTime(45, audioCtx.currentTime);
+    engineGainNode.gain.setValueAtTime(0.0, audioCtx.currentTime);
+    engineOscillator.connect(engineGainNode); engineGainNode.connect(audioCtx.destination);
+    engineOscillator.start(0);
+}
+
+function updateEngineSound() {
+    if (!audioCtx || !engineOscillator || !engineGainNode) return;
+    if (gameState === "PLAYING") {
+        let targetFreq = 40 + (player.currentSpeed * 14);
+        engineOscillator.frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.1);
+        engineGainNode.gain.setTargetAtTime(0.012, audioCtx.currentTime, 0.1);
+    } else {
+        engineGainNode.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.1);
+    }
+}
+
+function setMusicClear() { if (musicFilterNode) musicFilterNode.frequency.setTargetAtTime(20000, audioCtx.currentTime, 0.08); }
+function setMusicBlur() { if (musicFilterNode) musicFilterNode.frequency.setTargetAtTime(380, audioCtx.currentTime, 0.15); }
+
+// --- OYUNCU VE GARAJ VERİLERİ ---
+const player = { 
+    x: 225, y: 550, width: 46, height: 80, 
+    baseSpeed: 5, currentSpeed: 0, handling: 4, 
+    selectedModel: "Tofaş", selectedColor: "red",
+    
+    // Yetenek Yönetim Sistemi Değişkenleri
+    abilityName: "Müzik Sistemi",
+    abilityActive: false,
+    abilityCooldown: false,
+    abilityTimer: 0,
+    cooldownTimer: 0,
+    scoreMultiplier: 1,
+    isInvulnerable: false,
+    isGhost: false
+};
+
+const models = [
+    { name: "Tofaş", price: 0, bought: true, width: 46, height: 80, baseSpeed: 5, handling: 4, ability: "Müzik Sistemi (2X Puan)" },
+    { name: "Anadol", price: 5, bought: false, width: 44, height: 78, baseSpeed: 5.5, handling: 3.8, ability: "Zaman Bükücü (+3sn)" },
+    { name: "W124", price: 15, bought: false, width: 48, height: 86, baseSpeed: 6.2, handling: 5.2, ability: "Tank Gövde (Ölümsüzlük)" },
+    { name: "Togg", price: 30, bought: false, width: 52, height: 90, baseSpeed: 7.0, handling: 4.8, ability: "Anlık Tork (Full Hız)" },
+    { name: "BMW", price: 60, bought: false, width: 48, height: 88, baseSpeed: 8.5, handling: 5.5, ability: "Makas Modu (Yüksek Dönüş)" },
+    { name: "Skyline", price: 100, bought: false, width: 50, height: 90, baseSpeed: 10.0, handling: 6.0, ability: "Nitro Blast (1.8X Hız)" },
+    { name: "Supra", price: 150, bought: false, width: 50, height: 88, baseSpeed: 13.0, handling: 5.0, ability: "Twin Turbo (2X Hız)" },
+    { name: "Lamborghini", price: 250, bought: false, width: 54, height: 92, baseSpeed: 12.0, handling: 6.5, ability: "Aero-Glitch (Botları Yavaşlat)" },
+    { name: "Ferrari", price: 400, bought: false, width: 52, height: 94, baseSpeed: 14.0, handling: 6.8, ability: "Yarış Çizgisi (Merkeze Işınlan)" },
+    { name: "CyberTruck", price: 500, bought: false, width: 56, height: 100, baseSpeed: 9.0, handling: 4.0, ability: "Mıknatıs (Paraları Çek)" },
+    { name: "Batmobil", price: 750, bought: false, width: 58, height: 105, baseSpeed: 15.0, handling: 7.2, ability: "Hayalet Modu (İçinden Geç)" },
+    { name: "F1 Car", price: 1000, bought: false, width: 54, height: 102, baseSpeed: 18.0, handling: 8.5, ability: "DRS Aç (2.2X Hız)" }
+];
+
+const colors = [
+    { name: "Kırmızı", value: "red" }, { name: "Turuncu", value: "orange" }, { name: "Sarı", value: "yellow" },
+    { name: "Yeşil", value: "green" }, { name: "Camgöbeği", value: "cyan" }, { name: "Mavi", value: "blue" },
+    { name: "Lacivert", value: "darkblue" }, { name: "Mor", value: "purple" }, { name: "Pembe", value: "pink" },
+    { name: "Siyah", value: "#111111" }, { name: "Gümüş", value: "#d1d5db" }
+];
+
+let enemies = []; let coinItems = [];
+const keys = { ArrowLeft: false, ArrowRight: false, Space: false, Shift: false };
+
+function startCinematicIntro() {
+    const inputVal = document.getElementById("playerNameInput").value.trim();
+    if(inputVal) playerName = inputVal;
+
+    document.getElementById("startOverlay").classList.add("hidden");
+    document.getElementById("leftUI").classList.remove("hidden");
+    document.getElementById("rightUI").classList.remove("hidden");
+    document.getElementById("abilityUI").classList.remove("hidden");
+    
+    let currentModelData = models.find(m => m.name === player.selectedModel);
+    document.getElementById("abilityName").innerText = currentModelData.ability;
+
+    gameState = "INTRO";
+    initAudio();
+    playIntroJingle(); 
+
+    enemies = [
+        { x: 65, y: 540, speed: 0, width: 46, height: 80, isBot: true, name: botNamesPool[0], color: "blue", modelName: "Tofaş" },
+        { x: 165, y: 540, speed: 0, width: 48, height: 88, isBot: true, name: botNamesPool[1], color: "darkblue", modelName: "BMW" },
+        { x: 365, y: 540, speed: 0, width: 52, height: 90, isBot: true, name: botNamesPool[2], color: "purple", modelName: "Togg" }
+    ];
+    player.x = 265; player.y = 550; player.currentSpeed = 0;
+    resetAbilityStates();
+
+    setTimeout(() => { runCountdown(3); }, 1200);
+}
+
+function runCountdown(count) {
+    const el = document.getElementById("countdownDisplay");
+    el.classList.remove("hidden");
+    
+    if (count > 0) {
+        el.innerText = count;
+        playCountdownBeep(false); 
+        setTimeout(() => runCountdown(count - 1), 1000);
+    } else {
+        el.innerText = "BAŞLA!";
+        playCountdownBeep(true); 
+        setTimeout(() => { el.classList.add("hidden"); }, 800);
+        
+        gameState = "PLAYING";
+        startSequencer(); 
+        
+        enemies.forEach(e => { if(e.isBot) e.speed = Math.random() * 2 + player.baseSpeed - 1; });
+        
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            if (gameState === "PLAYING") {
+                timeLeft--;
+                document.getElementById("timerCount").innerText = timeLeft;
+                
+                manageAbilityTimers();
+
+                if (timeLeft <= 0) endGame(true);
+            }
+        }, 1000);
+    }
+}
+
+// --- BAĞIMSIZ YETENEK AKTİVASYON MERKEZİ ---
+function activateVehicleAbility() {
+    if (player.abilityActive || player.abilityCooldown || gameState !== "PLAYING") return;
+
+    player.abilityActive = true;
+    playAbilitySound();
+
+    const statusEl = document.getElementById("abilityStatus");
+    statusEl.style.color = "#00ffcc";
+
+    switch(player.selectedModel) {
+        case "Tofaş":
+            player.scoreMultiplier = 2;
+            currentTempo = 190; 
+            player.abilityTimer = 3; 
+            statusEl.innerText = "AKTİF (BAS AÇIK!)";
+            break;
+        case "Anadol":
+            timeLeft += 3; 
+            document.getElementById("timerCount").innerText = timeLeft;
+            player.abilityTimer = 1; 
+            statusEl.innerText = "ZAMAN BÜKÜLDÜ!";
+            break;
+        case "W124":
+            player.isInvulnerable = true;
+            player.abilityTimer = 3;
+            statusEl.innerText = "AKTİF (ZIRH AÇIK)";
+            break;
+        case "Togg":
+            player.abilityTimer = 2;
+            statusEl.innerText = "AKTİF (MAKS TORK)";
+            break;
+        case "BMW":
+            player.abilityTimer = 4;
+            statusEl.innerText = "AKTİF (MAKAS MODU)";
+            break;
+        case "Skyline":
+            player.abilityTimer = 3;
+            statusEl.innerText = "AKTİF (NITRO BLAST)";
+            break;
+        case "Supra":
+            player.abilityTimer = 3;
+            statusEl.innerText = "AKTİF (TWIN TURBO)";
+            break;
+        case "Lamborghini":
+            player.abilityTimer = 4;
+            statusEl.innerText = "AKTİF (GLITCH EMP)";
+            enemies.forEach(e => { if(e.isBot) e.speed = 1; });
+            break;
+        case "Ferrari":
+            player.x = canvas.width / 2 - player.width / 2; 
+            player.abilityTimer = 1;
+            statusEl.innerText = "IŞINLANDI!";
+            break;
+        case "CyberTruck":
+            player.abilityTimer = 3;
+            statusEl.innerText = "AKTİF (MIKNATIS)";
+            break;
+        case "Batmobil":
+            player.isGhost = true;
+            player.abilityTimer = 3;
+            statusEl.innerText = "AKTİF (HAYALET)";
+            break;
+        case "F1 Car":
+            player.abilityTimer = 3;
+            statusEl.innerText = "AKTİF (DRS AÇIK)";
+            break;
+    }
+}
+
+function manageAbilityTimers() {
+    const statusEl = document.getElementById("abilityStatus");
+
+    if (player.abilityActive) {
+        player.abilityTimer--;
+        if (player.abilityTimer <= 0) {
+            player.abilityActive = false;
+            player.abilityCooldown = true;
+            player.cooldownTimer = 5; 
+            statusEl.style.color = "#ff3333";
+            statusEl.innerText = `BEKLEME (${player.cooldownTimer}s)`;
+
+            player.scoreMultiplier = 1;
+            currentTempo = 135;
+            player.isInvulnerable = false;
+            player.isGhost = false;
+        }
+    } else if (player.abilityCooldown) {
+        player.cooldownTimer--;
+        if (player.cooldownTimer <= 0) {
+            player.abilityCooldown = false;
+            statusEl.style.color = "#fff";
+            statusEl.innerText = "HAZIR (G)";
+        } else {
+            statusEl.innerText = `BEKLEME (${player.cooldownTimer}s)`;
+        }
+    }
+}
+
+function resetAbilityStates() {
+    player.abilityActive = false;
+    player.abilityCooldown = false;
+    player.abilityTimer = 0;
+    player.cooldownTimer = 0;
+    player.scoreMultiplier = 1;
+    player.isInvulnerable = false;
+    player.isGhost = false;
+    currentTempo = 135;
+    const statusEl = document.getElementById("abilityStatus");
+    if(statusEl) {
+        statusEl.style.color = "#fff";
+        statusEl.innerText = "HAZIR (G)";
+    }
+}
+
+// --- KLAVYE OLAYLARI ---
+window.addEventListener("keydown", e => {
+    if (e.code === "Space") keys.Space = true;
+    if (e.code === "ShiftLeft" || e.code === "ShiftRight") keys.Shift = true;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") keys[e.key] = true;
+    if (e.key === "g" || e.key === "G") activateVehicleAbility();
+    
+    if (e.key === "Escape") {
+        if (gameState === "PLAYING") pauseGame();
+        else if (gameState === "PAUSED" || gameState === "SHOP") resumeGame();
+    }
+});
+
+window.addEventListener("keyup", e => {
+    if (e.code === "Space") keys.Space = false;
+    if (e.code === "ShiftLeft" || e.code === "ShiftRight") keys.Shift = false;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") keys[e.key] = false;
+});
+
+// --- MOBİL DOKUNMATİK EKLEME DEFTERİ ---
+function bindMobileButton(elementId, actionKey) {
+    const btn = document.getElementById(elementId);
+    if (!btn) return;
+
+    btn.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        if(actionKey === "Ability") {
+            activateVehicleAbility();
+        } else {
+            keys[actionKey] = true;
+        }
+    });
+
+    btn.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        if(actionKey !== "Ability") {
+            keys[actionKey] = false;
+        }
+    });
+}
+
+// Butonları eşleştiriyoruz
+bindMobileButton("mBtnLeft", "ArrowLeft");
+bindMobileButton("mBtnRight", "ArrowRight");
+bindMobileButton("mBtnGas", "Space");
+bindMobileButton("mBtnBrake", "Shift");
+bindMobileButton("mBtnAbility", "Ability");
+
+
+function pauseGame() {
+    gameState = "PAUSED";
+    clearInterval(timerInterval);
+    updateEngineSound();
+    setMusicBlur(); 
+    playPauseMelody(); 
+    document.getElementById("pauseOverlay").classList.remove("hidden");
+}
+
+function resumeGame() {
+    gameState = "PLAYING";
+    setMusicClear(); 
+    playResumeMelody(); 
+    document.getElementById("pauseOverlay").classList.add("hidden");
+    document.getElementById("shopOverlay").classList.add("hidden");
+    
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+        if (gameState === "PLAYING") {
+            timeLeft--; document.getElementById("timerCount").innerText = timeLeft;
+            manageAbilityTimers();
+            if (timeLeft <= 0) endGame(true);
+        }
+    }, 1000);
+}
+
+function toggleShop() {
+    if (gameState === "PLAYING" || gameState === "PAUSED") {
+        gameState = "SHOP"; clearInterval(timerInterval); updateEngineSound(); setMusicBlur();
+        renderShop();
+        document.getElementById("pauseOverlay").classList.add("hidden");
+        document.getElementById("shopOverlay").classList.remove("hidden");
+    } else if (gameState === "SHOP") {
+        resumeGame();
+    }
+}
+
+function renderShop() {
+    document.getElementById("shopCoin").innerText = coins;
+    const modelGrid = document.getElementById("modelGrid"); modelGrid.innerHTML = "";
+    models.forEach(m => {
+        const item = document.createElement("div");
+        item.className = `shop-item ${m.bought ? '' : 'locked'} ${player.selectedModel === m.name ? 'active' : ''}`;
+        item.innerHTML = m.bought ? `<b>${m.name}</b><br><small style='color:#00ffcc;'>${m.ability}</small>` : `<b>${m.name}</b> [${m.price} P]<br><small style='color:#aaa;'>${m.ability}</small>`;
+        item.onclick = () => {
+            if (m.bought) { 
+                player.selectedModel = m.name; 
+                player.width = m.width; 
+                player.height = m.height; 
+                player.baseSpeed = m.baseSpeed;
+                player.handling = m.handling;
+                player.abilityName = m.ability;
+                document.getElementById("abilityName").innerText = m.ability;
+                resetAbilityStates();
+                renderShop(); 
+            }
+            else if (coins >= m.price) { 
+                coins -= m.price; 
+                m.bought = true; 
+                player.selectedModel = m.name; 
+                player.width = m.width; 
+                player.height = m.height; 
+                player.baseSpeed = m.baseSpeed;
+                player.handling = m.handling;
+                player.abilityName = m.ability;
+                document.getElementById("abilityName").innerText = m.ability;
+                document.getElementById("coinCount").innerText = coins; 
+                resetAbilityStates();
+                renderShop(); 
+            }
+        };
+        modelGrid.appendChild(item);
+    });
+    const colorGrid = document.getElementById("colorGrid"); colorGrid.innerHTML = "";
+    colors.forEach(c => {
+        const item = document.createElement("div"); item.className = `shop-item ${player.selectedColor === c.value ? 'active' : ''}`;
+        item.style.borderBottom = `4px solid ${c.value}`; item.innerText = c.name;
+        item.onclick = () => { player.selectedColor = c.value; renderShop(); };
+        colorGrid.appendChild(item);
+    });
+}
+
+function endGame(win = false) {
+    gameState = "GAMEOVER"; clearInterval(timerInterval); updateEngineSound();
+    if (!win) playCrashSound();
+    document.getElementById("gameOverTitle").innerText = win ? "SÜRE BİTTİ! TUR TAMAMLANDI" : "KAZA YAPTIN! ELENDİN";
+    document.getElementById("finalScore").innerText = Math.floor(score); document.getElementById("finalCoins").innerText = coins;
+    document.getElementById("gameOverOverlay").classList.remove("hidden");
+}
+
+function restartToLauncher() {
+    if(sequencerInterval) clearInterval(sequencerInterval);
+    if (engineGainNode) engineGainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+
+    score = 0; timeLeft = 60; enemies = []; coinItems = []; player.x = 225;
+    melodyIndex = 0; bassIndex = 0;
+    document.getElementById("scoreCount").innerText = score; document.getElementById("timerCount").innerText = timeLeft;
+    document.getElementById("gameOverOverlay").classList.add("hidden");
+    document.getElementById("leftUI").classList.add("hidden"); document.getElementById("rightUI").classList.add("hidden");
+    document.getElementById("abilityUI").classList.add("hidden");
+    document.getElementById("startOverlay").classList.remove("hidden");
+    gameState = "LAUNCHER";
+}
+
+// --- MODEL ÇİZİMLERİ ---
+function drawCar(x, y, width, height, color, label, modelName, isEnemy=false) {
+    ctx.save();
+    
+    ctx.fillStyle = "#1a1a1a";
+    ctx.fillRect(x - 3, y + 12, 4, 16); ctx.fillRect(x + width, y + 12, 4, 16);
+    ctx.fillRect(x - 3, y + height - 24, 4, 16); ctx.fillRect(x + width, y + height - 24, 4, 16);
+
+    ctx.fillStyle = color;
+
+    if (modelName === "Tofaş") {
+        ctx.fillRect(x, y, width, height);
+        ctx.fillStyle = "#222";
+        ctx.fillRect(x, y, width, 6); 
+        ctx.fillRect(x, y + height - 6, width, 6); 
+        ctx.fillRect(x + 2, y + height/2 - 2, width - 4, 4); 
+        ctx.fillStyle = "#ccf0ff";
+        ctx.fillRect(x + 5, y + 20, width - 10, 12); 
+        ctx.fillStyle = "#111";
+        ctx.fillRect(x + 5, y + height - 22, width - 10, 12);
+        
+    } else if (modelName === "Anadol") {
+        ctx.fillRect(x, y, width, height);
+        ctx.fillStyle = "#333";
+        ctx.fillRect(x + 2, y, width - 4, 5); 
+        ctx.fillRect(x, y + height - 5, width, 5); 
+        ctx.fillStyle = "#ffffff"; 
+        ctx.fillRect(x + 3, y + 22, width - 6, 25);
+        ctx.fillStyle = "#111"; 
+        ctx.fillRect(x + 5, y + 24, width - 10, 5);
+        ctx.fillRect(x + 5, y + 40, width - 10, 5);
+
+    } else if (modelName === "W124") {
+        ctx.fillRect(x, y, width, height);
+        ctx.fillStyle = "#555"; 
+        ctx.fillRect(x + width/2 - 6, y, 12, 5);
+        ctx.fillStyle = "#222"; 
+        ctx.fillRect(x + 4, y + 20, width - 8, 35);
+        ctx.fillStyle = "#99ccff"; 
+        ctx.fillRect(x + 6, y + 23, width - 12, 6);
+        ctx.fillRect(x + 6, y + 44, width - 12, 6);
+
+    } else if (modelName === "Togg") {
+        ctx.beginPath();
+        if(ctx.roundRect) { ctx.roundRect(x, y, width, height, 8); } 
+        else { ctx.rect(x, y, width, height); }
+        ctx.fill();
+        ctx.fillStyle = "#888";
+        ctx.fillRect(x + 3, y + 20, 3, height - 40);
+        ctx.fillRect(x + width - 6, y + 20, 3, height - 40);
+        ctx.fillStyle = "#77b5ff";
+        ctx.fillRect(x + 6, y + 22, width - 12, 16); 
+        ctx.fillRect(x + 6, y + height - 18, width - 12, 8);  
+        ctx.fillStyle = "#00ffff";
+        ctx.fillRect(x + 4, y + height - 3, width - 8, 2);
+
+    } else if (modelName === "BMW") {
+        ctx.fillRect(x, y, width, height);
+        ctx.fillStyle = "#222";
+        ctx.fillRect(x + width/2 - 6, y + 20, 12, height - 40);
+        ctx.fillStyle = "#aaddff";
+        ctx.fillRect(x + 5, y + 18, width - 10, 14);
+        ctx.fillRect(x + 5, y + height - 20, width - 10, 10);
+        ctx.fillStyle = "#aaa";
+        ctx.fillRect(x + 6, y, 4, 3);
+        ctx.fillRect(x + 14, y, 4, 3);
+
+    } else if (modelName === "Skyline") {
+        ctx.fillRect(x, y, width, height);
+        ctx.fillStyle = "#111"; 
+        ctx.fillRect(x + 6, y, 4, height);
+        ctx.fillRect(x + width - 10, y, 4, height);
+        ctx.fillRect(x, y + height - 4, width, 4); 
+        ctx.fillStyle = "#66ccff"; 
+        ctx.fillRect(x + 5, y + 22, width - 10, 12);
+        ctx.fillRect(x + 5, y + 55, width - 10, 8);
+
+    } else if (modelName === "Supra") {
+        ctx.beginPath();
+        if(ctx.roundRect) { ctx.roundRect(x, y, width, height, 10); } 
+        else { ctx.rect(x, y, width, height); }
+        ctx.fill();
+        ctx.fillStyle = "#222"; 
+        ctx.fillRect(x - 2, y + height - 5, width + 4, 5);
+        ctx.fillStyle = "#000";
+        ctx.fillRect(x + 5, y + 20, width - 10, 15); 
+        ctx.fillStyle = "#ff5500";
+        ctx.fillRect(x + width/2 - 2, y + 2, 4, 10); 
+
+    } else if (modelName === "Lamborghini") {
+        ctx.beginPath();
+        ctx.moveTo(x + width/2, y + height); 
+        ctx.lineTo(x + width, y + height - 15);
+        ctx.lineTo(x + width - 2, y);
+        ctx.lineTo(x + 2, y);
+        ctx.lineTo(x, y + height - 15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#111";
+        ctx.fillRect(x - 4, y + 2, width + 8, 5);
+        ctx.fillStyle = "#3399ff";
+        ctx.beginPath();
+        ctx.moveTo(x + 8, y + height - 25);
+        ctx.lineTo(x + width/2, y + height - 40);
+        ctx.lineTo(x + width - 8, y + height - 25);
+        ctx.lineTo(x + width - 6, y + height - 15);
+        ctx.lineTo(x + 6, y + height - 15);
+        ctx.fill();
+
+    } else if (modelName === "Ferrari") {
+        ctx.beginPath();
+        if(ctx.roundRect) { ctx.roundRect(x, y, width, height, 4); } 
+        else { ctx.rect(x, y, width, height); }
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(x + width/2 - 4, y, 3, height);
+        ctx.fillRect(x + width/2 + 1, y, 3, height);
+        ctx.fillStyle = "#4de6ff";
+        ctx.beginPath();
+        ctx.arc(x + width/2, y + height - 25, width/3, 0, Math.PI, true);
+        ctx.fill();
+        ctx.fillStyle = "#222";
+        ctx.fillRect(x, y, 5, 4);
+        ctx.fillRect(x + width - 5, y, 5, 4);
+
+    } else if (modelName === "CyberTruck") {
+        ctx.fillStyle = "#555555"; 
+        ctx.fillRect(x, y, width, height);
+        ctx.fillStyle = "#ffffff"; 
+        ctx.fillRect(x + 2, y + 2, width - 4, 3);
+        ctx.fillStyle = "#111"; 
+        ctx.beginPath();
+        ctx.moveTo(x + 4, y + 25);
+        ctx.lineTo(x + width - 4, y + 25);
+        ctx.lineTo(x + width - 8, y + 60);
+        ctx.lineTo(x + 8, y + 60);
+        ctx.closePath();
+        ctx.fill();
+
+    } else if (modelName === "Batmobil") {
+        ctx.fillStyle = "#0c0c0e"; 
+        ctx.fillRect(x, y, width, height);
+        ctx.fillStyle = "#1a1a1a";
+        ctx.fillRect(x - 5, y + height - 25, 6, 25);
+        ctx.fillRect(x + width - 1, y + height - 25, 6, 25);
+        ctx.fillStyle = "#ff3300"; 
+        ctx.fillRect(x + width/2 - 4, y + height - 2, 8, 4);
+        ctx.fillStyle = "#ffcc00"; 
+        ctx.fillRect(x + 8, y + 35, width - 16, 15);
+
+    } else if (modelName === "F1 Car") {
+        ctx.fillRect(x + width/3, y, width/3, height);
+        ctx.fillRect(x, y + 10, width, 6);
+        ctx.fillRect(x - 2, y + height - 12, width + 4, 8);
+        ctx.fillStyle = "#555";
+        ctx.fillRect(x + 2, y + 20, width - 4, 2);
+        ctx.fillRect(x + 2, y + height - 20, width - 4, 2);
+        ctx.fillStyle = "#ffff00";
+        ctx.beginPath();
+        ctx.arc(x + width/2, y + height/2, 6, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    
+    // Farlar
+    ctx.fillStyle = "#ffffaa";
+    ctx.shadowColor = "#fffb99";
+    ctx.shadowBlur = 8;
+    ctx.fillRect(x + 4, y + height - 4, 6, 4);
+    ctx.fillRect(x + width - 10, y + height - 4, 6, 4);
+    ctx.restore();
+
+    if (!isEnemy && player.abilityActive) {
+        ctx.save();
+        ctx.lineWidth = 3;
+        ctx.shadowBlur = 15;
+        
+        if (modelName === "Supra" || modelName === "Skyline" || modelName === "F1 Car" || modelName === "Togg") {
+            ctx.strokeStyle = "#ff3300"; ctx.shadowColor = "#ff3300"; 
+        } else if (modelName === "W124") {
+            ctx.strokeStyle = "#00ff00"; ctx.shadowColor = "#00ff00"; 
+        } else if (modelName === "CyberTruck") {
+            ctx.strokeStyle = "#ffcc00"; ctx.shadowColor = "#ffcc00"; 
+        } else if (modelName === "Batmobil") {
+            ctx.strokeStyle = "#888888"; ctx.shadowColor = "#111111"; 
+        } else {
+            ctx.strokeStyle = "#00ffff"; ctx.shadowColor = "#00ffff"; 
+        }
+        
+        ctx.strokeRect(x - 6, y - 6, width + 12, height + 12);
+        ctx.restore();
+    }
+
+    ctx.save();
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "center";
+    let textWidth = ctx.measureText(label).width;
+    ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+    ctx.fillRect(x + width/2 - textWidth/2 - 4, y - 18, textWidth + 8, 16);
+    
+    ctx.fillStyle = isEnemy ? "#ffffff" : "#00ffcc";
+    ctx.fillText(label, x + width/2, y - 6);
+    ctx.restore();
+}
+
+function update(time) {
+    if (gameState === "PLAYING") {
+        let finalBaseSpeed = player.baseSpeed;
+        let finalHandling = player.handling;
+
+        if (player.abilityActive) {
+            if (player.selectedModel === "Supra") finalBaseSpeed *= 2.0;       
+            if (player.selectedModel === "Skyline") finalBaseSpeed *= 1.8;     
+            if (player.selectedModel === "F1 Car") finalBaseSpeed *= 2.2;      
+            if (player.selectedModel === "Togg") finalBaseSpeed *= 1.6;        
+            if (player.selectedModel === "BMW") finalHandling *= 2.5;         
+        }
+
+        if (keys.Space) player.currentSpeed = finalBaseSpeed * 1.7;
+        else if (keys.Shift) player.currentSpeed = finalBaseSpeed * 0.4;
+        else player.currentSpeed = finalBaseSpeed;
+
+        updateEngineSound();
+
+        if (keys.ArrowLeft) player.x -= finalHandling;
+        if (keys.ArrowRight) player.x += finalHandling;
+
+        if (player.x < 10) player.x = 10;
+        if (player.x + player.width > canvas.width - 10) player.x = canvas.width - player.width - 10;
+
+        if (player.x < 50 || (player.x + player.width) > (canvas.width - 50)) {
+            endGame(false); 
+        }
+
+        roadOffset += player.currentSpeed;
+        if (roadOffset > 40) roadOffset = 0;
+
+        let oldScore = Math.floor(score);
+        score += (player.currentSpeed / 10) * player.scoreMultiplier;
+        if (Math.floor(score) !== oldScore) {
+            document.getElementById("scoreCount").innerText = Math.floor(score);
+        }
+
+        if (Math.random() < 0.025 && enemies.length < 4) {
+            let lanes = [65, 165, 265, 365]; 
+            let chosenLane = lanes[Math.floor(Math.random() * lanes.length)];
+            
+            if (!enemies.some(e => Math.abs(e.y - (-100)) < 250 && e.x === chosenLane)) {
+                let randomModel = botModelsPool[Math.floor(Math.random() * botModelsPool.length)];
+                let matchedModelData = models.find(m => m.name === randomModel) || models[0];
+                
+                enemies.push({
+                    x: chosenLane, y: -100,
+                    speed: Math.random() * 2 + player.baseSpeed - 2, 
+                    width: matchedModelData.width, height: matchedModelData.height,
+                    isBot: true,
+                    name: botNamesPool[Math.floor(Math.random() * botNamesPool.length)],
+                    color: botColorsPool[Math.floor(Math.random() * botColorsPool.length)],
+                    modelName: randomModel
+                });
+            }
+        }
+
+        if (Math.random() < 0.015 && coinItems.length < 5) {
+            let lanes = [80, 180, 280, 380];
+            let chosenLane = lanes[Math.floor(Math.random() * lanes.length)];
+            coinItems.push({ x: chosenLane, y: -50 });
+        }
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            enemies[i].y += player.currentSpeed - enemies[i].speed;
+            if (enemies[i].y > canvas.height + 100) { enemies.splice(i, 1); continue; }
+            
+            if (!player.isInvulnerable && !player.isGhost) {
+                if (player.x < enemies[i].x + enemies[i].width && player.x + player.width > enemies[i].x &&
+                    player.y < enemies[i].y + enemies[i].height && player.y + player.height > enemies[i].y) {
+                    endGame(false);
+                }
+            }
+        }
+
+        for (let i = coinItems.length - 1; i >= 0; i--) {
+            coinItems[i].y += player.currentSpeed;
+            
+            if (player.abilityActive && player.selectedModel === "CyberTruck") {
+                let dx = player.x + player.width/2 - coinItems[i].x;
+                let dy = player.y + player.height/2 - coinItems[i].y;
+                coinItems[i].x += dx * 0.15;
+                coinItems[i].y += dy * 0.15;
+            }
+
+            if (coinItems[i].y > canvas.height) { coinItems.splice(i, 1); continue; }
+            
+            if (player.x < coinItems[i].x + 20 && player.x + player.width > coinItems[i].x &&
+                player.y < coinItems[i].y + 20 && player.y + player.height > coinItems[i].y) {
+                coins++; playCoinSound(); document.getElementById("coinCount").innerText = coins;
+                coinItems.splice(i, 1);
+            }
+        }
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#444"; ctx.fillRect(50, 0, canvas.width - 100, canvas.height);
+    ctx.fillStyle = "#fff"; ctx.fillRect(45, 0, 5, canvas.height); ctx.fillRect(canvas.width - 50, 0, 5, canvas.height);
+    ctx.fillStyle = "#ff0000"; 
+    for(let i = -40; i < canvas.height; i += 40) {
+        ctx.fillRect(40, i + (roadOffset % 40), 5, 20); ctx.fillRect(canvas.width - 45, i + (roadOffset % 40), 5, 20);
+    }
+
+    ctx.fillStyle = "#ffffff";
+    for (let i = -40; i < canvas.height; i += 40) {
+        ctx.fillRect(150, i + (roadOffset % 40), 4, 20); ctx.fillRect(250, i + (roadOffset % 40), 4, 20); ctx.fillRect(350, i + (roadOffset % 40), 4, 20);
+    }
+
+    coinItems.forEach(c => {
+        ctx.beginPath(); ctx.arc(c.x, c.y, 10, 0, Math.PI * 2); ctx.fillStyle = "#ffcc00"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.closePath();
+    });
+
+    enemies.forEach(e => { drawCar(e.x, e.y, e.width, e.height, e.color, e.name, e.modelName, true); });
+
+    if (gameState !== "LAUNCHER") {
+        if (player.isGhost) ctx.globalAlpha = 0.4;
+        drawCar(player.x, player.y, player.width, player.height, player.selectedColor, playerName, player.selectedModel, false);
+        ctx.globalAlpha = 1.0;
+    }
+
+    requestAnimationFrame(update);
+}
+
+requestAnimationFrame(update);
+</script>
+
+</body>
+</html>
